@@ -23,12 +23,13 @@ test('all editorial assets are present and the brand is a transparent PNG',async
  assert.ok([4,6].includes(png[25]),'PNG must have an alpha channel');
 });
 
-test('CSP trusts only the generated bootstrap',async()=>{
+test('CSP and integrity trust only the generated browser bundle',async()=>{
  const {createHash}=await import('node:crypto');
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  const headers=await readFile(new URL('../dist/_headers',import.meta.url),'utf8');
- const script=html.match(/<script type="module">([^<]+)<\/script>/)?.[1];
- assert.ok(script);
- assert.ok(headers.includes("'sha256-"+createHash('sha256').update(script).digest('base64')+"' 'strict-dynamic'"));
+ const bundle=await readFile(new URL('../dist/bundle.js',import.meta.url));
+ const hash=createHash('sha256').update(bundle).digest('base64');
+ assert.ok(html.includes('integrity="sha256-'+hash+'"'));
+ assert.ok(headers.includes("'sha256-"+hash+"' 'strict-dynamic'"));
  assert.ok(!headers.match(/script-src[^;]*unsafe-inline/));
 });
