@@ -1,0 +1,18 @@
+CREATE TABLE IF NOT EXISTS companies (id TEXT PRIMARY KEY, name TEXT NOT NULL, sector TEXT NOT NULL, settings TEXT NOT NULL DEFAULT '{}');
+CREATE TABLE IF NOT EXISTS demo_tenants (company_id TEXT PRIMARY KEY REFERENCES companies(id));
+CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, role TEXT NOT NULL, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, subscriber_id TEXT, FOREIGN KEY(company_id) REFERENCES companies(id));
+CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL, FOREIGN KEY(user_id) REFERENCES users(id));
+CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, until INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS plans (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, name TEXT NOT NULL, months INTEGER NOT NULL, price_cents INTEGER NOT NULL, version INTEGER NOT NULL DEFAULT 1, active INTEGER NOT NULL DEFAULT 1, previous_id TEXT, FOREIGN KEY(company_id) REFERENCES companies(id));
+CREATE TABLE IF NOT EXISTS subscribers (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, joined TEXT NOT NULL, channel TEXT NOT NULL, campaign TEXT NOT NULL, segment TEXT NOT NULL, region TEXT NOT NULL, owner TEXT NOT NULL, factors TEXT NOT NULL DEFAULT '{}', FOREIGN KEY(company_id) REFERENCES companies(id));
+CREATE TABLE IF NOT EXISTS contracts (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, subscriber_id TEXT NOT NULL, plan_id TEXT NOT NULL, price_cents INTEGER NOT NULL, months INTEGER NOT NULL, status TEXT NOT NULL, started TEXT NOT NULL, renewal TEXT NOT NULL, FOREIGN KEY(subscriber_id) REFERENCES subscribers(id), FOREIGN KEY(plan_id) REFERENCES plans(id));
+CREATE TABLE IF NOT EXISTS facts (company_id TEXT NOT NULL, subscriber_id TEXT NOT NULL, month TEXT NOT NULL, plan_id TEXT NOT NULL, mrr_cents INTEGER NOT NULL, status TEXT NOT NULL, health INTEGER NOT NULL, usage INTEGER NOT NULL, paid_cents INTEGER NOT NULL, due_cents INTEGER NOT NULL, PRIMARY KEY(company_id,subscriber_id,month));
+CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, contract_id TEXT NOT NULL, kind TEXT NOT NULL, delta_cents INTEGER NOT NULL, at TEXT NOT NULL, details TEXT NOT NULL DEFAULT '{}');
+CREATE TABLE IF NOT EXISTS invoices (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, contract_id TEXT NOT NULL, amount_cents INTEGER NOT NULL, paid_cents INTEGER NOT NULL, status TEXT NOT NULL, due TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS audit (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, user_id TEXT NOT NULL, action TEXT NOT NULL, subject TEXT NOT NULL, at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS facts_company_month ON facts(company_id,month);
+CREATE INDEX IF NOT EXISTS events_company_at ON events(company_id,at);
+CREATE INDEX IF NOT EXISTS contracts_company ON contracts(company_id,subscriber_id);
+CREATE INDEX IF NOT EXISTS invoices_company ON invoices(company_id,status);
+CREATE INDEX IF NOT EXISTS records_company_kind ON records(company_id,kind);

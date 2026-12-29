@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {analyze,simulate,evaluateModels} from '../cloudflare/analytics.mjs';
+const f=(id,month,status='active',mrr=20000,joined='2026-01-01')=>({subscriber_id:id,month,status,mrr_cents:mrr,joined,health:75,usage:75,paid_cents:mrr,due_cents:mrr,plan_name:'Base'});
+test('churn uses opening base and MRR bridge reconciles',()=>{let facts=Array.from({length:100},(_,i)=>f('s'+i,'2026-01'));for(let i=0;i<100;i++)facts.push(f('s'+i,'2026-02',i<5?'cancelled':'active',i<5?0:20000));for(let i=0;i<20;i++)facts.push(f('n'+i,'2026-02','active',20000,'2026-02-01'));let a=analyze(facts,[]),l=a.latest;assert.equal(l.active,115);assert.equal(l.churnRate,5);assert.equal(l.retention,95);assert.equal(l.mrr,2300000);assert.equal(l.arr,27600000);assert.equal(l.start+l.newMrr+l.expansion+l.reactivation-l.contraction-l.lost,l.mrr)});
+test('scenario is bounded and deterministic',()=>{let s=simulate(20000000,100,{churn:5,growth:20,price:0});assert.equal(s.length,12);assert.equal(s[0].clients,115);assert.ok(s.every(x=>x.mrr>=0))});
+test('empty data has no fabricated model evaluation',()=>{assert.equal(evaluateModels([]).available,false);assert.equal(analyze([],[]).series.length,0)});
+import {cohortAnalysis,forecastEvaluation,financialMetrics} from '../cloudflare/analytics.mjs';
+test('cohorts leave future periods unavailable',()=>{let a=cohortAnalysis([f('a','2026-01'),f('a','2026-02','cancelled',0),f('b','2026-02','active',20000,'2026-02-01')]);assert.equal(a[0].cells[1].retention,0);assert.equal(a[1].cells.length,1)});
+test('forecast validation reports only observed horizons',()=>{let v=forecastEvaluation(Array.from({length:8},(_,i)=>({mrr:100+i})));assert.equal(v[0].samples,2);assert.equal(v.at(-1).linearMae,null)});
+test('unknown acquisition cost stays unavailable',()=>assert.equal(financialMetrics({active:10,mrr:10000,churnRate:5,newCount:2},{}).cac,null));
